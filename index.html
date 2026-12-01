@@ -28,9 +28,9 @@ h1 small{display:block;font-size:.35em;color:var(--dblue);text-shadow:none}
 @keyframes pulse{50%{transform:scale(1.03)}}
 #boardWrap{position:relative;margin:8px auto;padding:6px;border-radius:20px;background:rgba(255,255,255,.65);box-shadow:0 10px 30px #0003}
 #board{display:grid;position:relative}
-.cell{width:var(--cs);height:var(--cs);display:flex;align-items:center;justify-content:center}
+.cell{min-width:0;min-height:0;display:flex;align-items:center;justify-content:center}
 .cell.t{cursor:pointer}
-.cell.t>div{width:92%;height:92%;border-radius:12px;background:linear-gradient(#fff,#e9f4ff);box-shadow:0 3px 0 #9cc4f0,0 5px 8px #0002;display:flex;align-items:center;justify-content:center;transition:transform .12s}
+.cell.t>div{width:92%;height:92%;border-radius:22%;background:linear-gradient(#fff,#e9f4ff);box-shadow:0 3px 0 #9cc4f0,0 5px 8px #0002;display:flex;align-items:center;justify-content:center;transition:transform .12s}
 .cell.t:hover>div{transform:translateY(-2px);background:#fffbe0}
 .cell.t svg{width:86%;height:86%;pointer-events:none}
 .cell.sel>div{transform:scale(1.1);outline:3px solid var(--yel);box-shadow:0 0 14px 4px #ffd93bcc}
@@ -54,6 +54,7 @@ h1 small{display:block;font-size:.35em;color:var(--dblue);text-shadow:none}
 .lv{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 .stat{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #cde}
 #note{position:fixed;bottom:8px;left:0;right:0;text-align:center;font-size:12px;opacity:.7;pointer-events:none}
+@media (max-width:520px){.screen{padding:6px}#top{gap:4px}.chip{padding:3px 8px;font-size:12px}.chip b{font-size:14px}#boardWrap{padding:3px;border-radius:12px;margin:5px auto}#fx{left:3px;top:3px}#items .btn{padding:8px 12px;font-size:13px;margin:3px;min-height:40px}.cell.t>div{box-shadow:0 2px 0 #9cc4f0}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
 </style></head><body>
 
@@ -262,10 +263,10 @@ const TimerManager={
 
 /* ============ EffectManager (Canvas) ============ */
 const EffectManager={
- cv:null,x:null,
+ cv:null,x:null,ctr:null,
  size(w,h){this.cv=$('#fx');this.cv.width=w;this.cv.height=h;this.x=this.cv.getContext('2d')},
  line(pts,cs,cb){
-  const x=this.x,P=pts.map(([r,c])=>[c*cs+cs/2,r*cs+cs/2]);let a=0;
+  const x=this.x,P=pts.map(([r,c])=>this.ctr(r,c));let a=0;
   const draw=()=>{x.clearRect(0,0,this.cv.width,this.cv.height);
    x.lineJoin=x.lineCap='round';x.shadowColor='#ffd93b';x.shadowBlur=18;x.strokeStyle='#ff8a00';x.lineWidth=Math.max(4,cs/9);
    x.globalAlpha=1-a;x.beginPath();P.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.stroke();
@@ -307,14 +308,19 @@ const Game={
  },
  /** vẽ lưới (có viền trống để nối vòng ngoài) */
  render(){
-  const B=BoardManager,cols=B.C+2,rows=B.R+2;
-  const cs=Math.max(30,Math.min(72,Math.floor((innerWidth-40)/cols),Math.floor((innerHeight-250)/rows)));
-  this.cs=cs;const el=$('#board');el.style.setProperty('--cs',cs+'px');
-  el.style.gridTemplateColumns=`repeat(${cols},${cs}px)`;el.innerHTML='';
+  const B=BoardManager,rows=B.R+2,cols=B.C+2,de=document.documentElement;
+  const W=de.clientWidth-24,H=innerHeight-$('#top').offsetHeight-$('#bar').offsetHeight-$('#items').offsetHeight-48;
+  // viền ngoài chỉ chiếm nửa ô nên tổng chiều rộng = (C+1) ô, chiều cao = (R+1) ô
+  const cs=Math.max(16,Math.min(72,Math.floor(W/(B.C+1)),Math.floor(H/(B.R+1))));
+  this.cs=cs;const rg=cs/2,el=$('#board');
+  el.style.gridTemplateColumns=`${rg}px repeat(${B.C},${cs}px) ${rg}px`;
+  el.style.gridTemplateRows=`${rg}px repeat(${B.R},${cs}px) ${rg}px`;el.innerHTML='';
   for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
    const d=document.createElement('div'),v=B.g[r][c];d.className='cell'+(v?' t':'');d.dataset.r=r;d.dataset.c=c;
    if(v)d.innerHTML='<div title="'+NAMES[v-1]+'">'+AnimalManager.art(v-1)+'</div>';el.appendChild(d)}
-  EffectManager.size(cols*cs,rows*cs);
+  const ctr=(k,n)=>k===0?rg/2:k===n+1?rg+n*cs+rg/2:rg+(k-1)*cs+cs/2;
+  EffectManager.ctr=(r,c)=>[ctr(c,B.C),ctr(r,B.R)];
+  EffectManager.size(cs*(B.C+1),cs*(B.R+1));
  },
  cellEl(r,c){return $(`.cell[data-r="${r}"][data-c="${c}"]`)},
  click(r,c){
